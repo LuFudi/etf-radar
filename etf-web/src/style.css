@@ -59,4 +59,43 @@ footer{text-align:center;padding-bottom:16px}
 .spin{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .shell{min-width:1080px}
+.pages{height:100%;margin:0 0 0 20px;border:none}
+.pages a{display:grid;align-items:center;height:100%;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+.pages a.selected{color:var(--accent);border-color:var(--accent)}
+.notices{display:flex;flex-wrap:wrap;gap:6px 28px;background:var(--tint);padding:8px 3%}
+.notices a{color:var(--text);text-decoration:none;font-size:13px}
+.notices b,.accent{color:var(--accent)}
+.notices b{margin-right:12px}
+.analysis .filter{padding-block:10px}
+.analysis .filter .row{flex-wrap:wrap}
+.analysis .filter select,.analysis input{padding:6px 8px;font-size:13px}
+.analysis .metrics b{font-size:17px}
+.analysis .split{display:grid;grid-template-columns:46% 54%}
+.analysis .split section{min-width:0}
+.analysis .split section+section{border-left:1px solid var(--line)}
+.analysis h4{display:flex;align-items:center;gap:8px;margin:0 0 16px}
+.analysis h4 svg{color:var(--accent)}
+.analysis h4 small{font-weight:400;margin-left:auto}
+.bins{min-height:125px;max-height:220px;overflow:auto}
+.bin{display:grid;align-items:center;grid-template-columns:93px 1fr 55px;gap:6px;font-size:12px;padding-block:2px}
+.bin b{text-align:right;font-weight:500}
+.bin>div{background:var(--base)}
+.bin>div>div{height:9px;background:#5289d7}
+.bin.inside{color:var(--accent)}
+.bin.inside>div>div{background:var(--accent)}
+.trial{border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+.analysis .trial input,.analysis form input{width:88px}
+.analysis .slider{width:100%;accent-color:var(--accent);padding:0;margin:10px 0}
+.inputs,.results,.stress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.inputs label,.stress{font-size:12px;color:var(--muted)}
+.inputs input{display:block;width:100%;margin-top:5px;cursor:text}
+.results{padding:18px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+.results b{display:block;font-size:16px;overflow-wrap:anywhere}
+.stress{margin-top:6px}
+.stress b{color:var(--text);display:block;font-size:14px;overflow-wrap:anywhere}
+.analysis table{font-size:13px}
+.analysis .scroll+small{display:block;margin-top:12px}
+.analysis .compare{table-layout:fixed}
+.analysis section:last-child{padding-block:9px}
+.analysis .tools label{white-space:nowrap}
 .state{max-width:50%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

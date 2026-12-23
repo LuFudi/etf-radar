@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import {onMounted,onUnmounted,ref,watch} from 'vue'
 import {init,use,type ECharts} from 'echarts/core'
-import {BarChart,CandlestickChart,LineChart} from 'echarts/charts'
+import {BarChart,CandlestickChart,LineChart,ScatterChart} from 'echarts/charts'
 import {GridComponent,TooltipComponent,AxisPointerComponent} from 'echarts/components'
 import {CanvasRenderer} from 'echarts/renderers'
 import type {Point} from './market'
-use([BarChart,CandlestickChart,LineChart,GridComponent,TooltipComponent,AxisPointerComponent,CanvasRenderer])
+use([BarChart,CandlestickChart,LineChart,ScatterChart,GridComponent,TooltipComponent,AxisPointerComponent,CanvasRenderer])
 const props=defineProps<{rows:Point[],night:boolean,cost?:number}>()
 const el=ref<HTMLElement>()
 let chart:ECharts
@@ -26,6 +26,7 @@ function draw(){
       const r=a[items[0].dataIndex]
       return [r.day,'开 '+r.opening+'   收 '+r.closing,'高 '+r.high+'   低 '+r.low,
         '净申购 '+(r.flow?.toFixed(2)??'待补')+' 亿','总份额 '+(r.shares?(r.shares/1e8).toFixed(2)+' 亿份':'待补'),
+        ...(r.large?['大额日均价 '+r.avg.toFixed(4)+'　至今 '+((a.at(-1)!.closing/r.avg-1)*100).toFixed(2)+'%']:[]),
         '5 日参考 '+(r.short.price?.toFixed(4)??'—'),'40 日参考 '+(r.long.price?.toFixed(4)??'—')].join('\n')
     }},
     xAxis:[0,1].map(i=>({type:'category',gridIndex:i,data:times,axisTick:{show:false},axisLine:{show:false},axisLabel:{show:i===1,color}})),
@@ -35,6 +36,8 @@ function draw(){
         data:a.map(d=>[d.opening,d.closing,d.low,d.high])},
       price('5日',a.map(r=>r.short.price),'#e89a25'),price('40日',a.map(r=>r.long.price),'#4587ed'),
       ...(props.cost?[price('持仓',a.map(()=>props.cost!),'#bd7be7')]:[]),
+      {type:'scatter',name:'大额申购',z:5,itemStyle:{color:'#f2b745',borderColor:'#855829'},
+        data:a.map((r,i)=>r.large?{value:[i,r.avg],symbolSize:Math.min(19,4+Math.sqrt(r.flow!))}:null)},
       {type:'bar',name:'净申购',xAxisIndex:1,yAxisIndex:1,data:a.map(d=>({value:d.flow,itemStyle:{color:paint(d.flow??0),opacity:d.large?1:.55}}))}
     ]
   },true)

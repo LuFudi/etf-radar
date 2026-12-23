@@ -2,9 +2,19 @@
 import {ref,computed,onMounted,onUnmounted,watch} from 'vue'
 import {Radar,Sun,Moon,LogOut,RefreshCw,Check,ArrowRight,Star,ChartCandlestick} from 'lucide-vue-next'
 import Graph from './Graph.vue'
+import BuyAnalysis from './BuyAnalysis.vue'
+import { triggered, type Alert } from './buy'
 import {analyze,backtest,type Market} from './market'
 
 const session=ref<{signed:boolean,csrf:string}>()
+const buying=ref(location.hash==='#buy')
+const updatePage=()=>{buying.value=location.hash==='#buy'}
+const alerts=ref<Record<string,Alert>>(JSON.parse(localStorage.getItem('etf.alerts')||'{}'))
+function saveAlert(alert?:Alert){
+  if(alert) alerts.value[active.value]=alert
+  else delete alerts.value[active.value]
+  localStorage.setItem('etf.alerts',JSON.stringify(alerts.value))
+}
 const failed=location.search.includes('error')
 const market=ref<Market>({funds:{},rows:[],costs:[],busy:false,status:''})
 const active=ref('159915'),tab=ref('资金明细'),night=ref(localStorage.theme!=='day')
@@ -22,6 +32,7 @@ const funds=computed(()=>Object.entries(market.value.funds).map(([code,name])=>{
 }).sort((a,b)=>order(a.code)-order(b.code)))
 function order(c:string){return ['159915','588000','510300','510050','159338','510500','512100','159531'].indexOf(c)}
 const current=computed(()=>funds.value.find(f=>f.code===active.value))
+const notices=computed(()=>funds.value.map(f=>({fund:f,reason:triggered(f,alerts.value[f.code])})).filter(v=>v.reason))
 const stat=computed(()=>current.value?.complete)
 const last=computed(()=>current.value?.last)
 const records=computed(()=>current.value?.points.filter(p=>tab.value!=='大额异动'||p.large).reverse()??[])
@@ -44,32 +55,33 @@ let timer:number
 async function refresh(){
   clearTimeout(timer)
   try{
-    const response=await fetch('/api/market')
-    if(response.redirected||response.status===401||response.status===403){location.href='/';return}
+    const response=await fetch('./api/market')
+    if(response.redirected||response.status===401||response.status===403){location.href='./';return}
     market.value=await response.json()
     message.value=''
     timer=window.setTimeout(refresh,market.value.busy?5000:60000)
   }catch{message.value='无法读取数据，请重试'}
 }
 async function submit(action:string){
-  const res=await fetch('/api/'+action,{method:'POST',headers:{'X-CSRF-TOKEN':session.value!.csrf}})
+  const res=await fetch('./api/'+action,{method:'POST',headers:{'X-CSRF-TOKEN':session.value!.csrf}})
   if(!res.ok||res.redirected){message.value='请求失败，请刷新并重新登录';return}
   await refresh()
   if(action.startsWith('cost')) saved.value=true
 }
 onMounted(async()=>{
+  window.addEventListener('hashchange',updatePage)
   try{
-    session.value=await (await fetch('/api/session')).json()
+    session.value=await (await fetch('./api/session')).json()
     if(session.value?.signed)await refresh()
   }catch{message.value='无法连接本地服务'}
 })
-onUnmounted(()=>clearTimeout(timer))
+onUnmounted(()=>{clearTimeout(timer);window.removeEventListener('hashchange',updatePage)})
 </script>
 <template>
 <div class="shell" :class="{night}">
   <div class="warning" v-if="message">{{message}}</div>
   <main class="login" v-if="session&&!session.signed">
-    <form action="/login" method="post">
+    <form action="./login" method="post">
       <div class="brand"><Radar/> ETF Radar</div>
       <h1>个人资金看板</h1>
       <input type="hidden" name="_csrf" :value="session.csrf">
@@ -82,13 +94,21 @@ onUnmounted(()=>clearTimeout(timer))
   <template v-else-if="session">
     <header>
       <div class="brand"><Radar/> ETF Radar</div>
-      <span class="subtitle">宽基资金监控</span>
+      <nav class="pages">
+        <a href="#market" :class="{selected:!buying}">资金监控</a>
+        <a href="#buy" :class="{selected:buying}">买入分析</a>
+      </nav>
       <div class="space"/>
       <small class="state">{{market.status}}</small>
       <button title="同步数据" :disabled="market.busy" @click="submit('sync')"><RefreshCw :class="{spin:market.busy}"/></button>
       <button title="切换明暗主题" @click="night=!night"><Sun v-if="night"/><Moon v-else/></button>
-      <form action="/logout" method="post"><input type="hidden" name="_csrf" :value="session.csrf"><button title="退出登录"><LogOut/></button></form>
+      <form action="./logout" method="post"><input type="hidden" name="_csrf" :value="session.csrf"><button title="退出登录"><LogOut/></button></form>
     </header>
+    <div v-if="notices.length" class="notices">
+      <a v-for="{fund,reason} in notices" :key="fund.code" href="#buy" @click="active=fund.code">
+        <b>{{fund.name}} · 价格提醒</b> {{fund.last?.day}}　{{reason}}
+      </a>
+    </div>
     <div class="work">
       <aside>
         <h3>宽基观察 <small>{{funds.length}} 只</small></h3>
@@ -113,6 +133,8 @@ onUnmounted(()=>clearTimeout(timer))
             <button :title="input?'保存均价':'清除均价'"><Check/>{{saved?'已保存':'保存'}}</button></div>
           </form>
         </section>
+        <BuyAnalysis v-if="buying" :fund="current" :funds="funds" :alert="alerts[active]" @save="saveAlert"/>
+        <template v-else>
         <section class="metrics">
           <div v-for="s in stats" :key="s[0]"><small>{{s[0]}}</small><b :class="s[2]">{{s[1]}}</b> <small>{{s[3]}}</small></div>
         </section>
@@ -122,7 +144,7 @@ onUnmounted(()=>clearTimeout(timer))
             <select v-model="limit" title="单日净申购门槛"><option v-for="n in [5,10,20,30,50]" :value="n">≥ {{n}} 亿</option></select>
           </div>
           <Graph :rows="current.points.slice(-range)" :night="night" :cost="current.cost"/>
-          <small>下图为每日估算净申购（亿元）。参考价按大额日新增份额加权，不代表特定机构成本。</small>
+          <small>金色圆点：大额日成交均价，大小随净申购额变化。下图：估算净申购（亿元）。参考价不代表特定机构成本。</small>
         </section>
         <section>
           <nav><button v-for="n in ['资金明细','大额异动','宽基对比','历史回测']" :class="{chosen:n===tab}" @click="tab=n">{{n}}</button></nav>
@@ -146,6 +168,7 @@ onUnmounted(()=>clearTimeout(timer))
             <p v-if="!records.length">当前门槛下暂无大额净申购记录。</p>
           </div>
         </section>
+        </template>
       </main>
       <section v-else>暂无行情</section>
     </div>
